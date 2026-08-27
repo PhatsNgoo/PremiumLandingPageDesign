@@ -23,6 +23,7 @@ export type Project = {
   location: string;
   tagline: string;
   price: string;
+  pricePerSqm: string;
   status: string;
   match: number;
   image: string;
@@ -38,6 +39,7 @@ export const RECOMMENDED: Project[] = [
     location: "Thủ Đức · TP.HCM",
     tagline: "Sống giao cảm, khắc giá trị",
     price: "Từ 9.8 tỷ",
+    pricePerSqm: "Từ 128 triệu/m²",
     status: "Bàn giao 2027",
     match: 96,
     image: IMG.interiorA,
@@ -50,6 +52,7 @@ export const RECOMMENDED: Project[] = [
     location: "Quận 1 · TP.HCM",
     tagline: "Trung tâm của mọi trung tâm",
     price: "Từ 28 tỷ",
+    pricePerSqm: "Từ 310 triệu/m²",
     status: "Đang mở bán",
     match: 92,
     image: IMG.pool,
@@ -62,6 +65,7 @@ export const RECOMMENDED: Project[] = [
     location: "TP. Thủ Đức",
     tagline: "Chuẩn sống hàng hiệu",
     price: "Từ 5.4 tỷ",
+    pricePerSqm: "Từ 82 triệu/m²",
     status: "Nhận nhà ngay",
     match: 88,
     image: IMG.interiorB,
@@ -74,6 +78,7 @@ export const RECOMMENDED: Project[] = [
     location: "TP. Thủ Đức",
     tagline: "Ven sông An Phú",
     price: "Từ 7.2 tỷ",
+    pricePerSqm: "Từ 105 triệu/m²",
     status: "Đang mở bán",
     match: 90,
     image: IMG.towerA,
@@ -86,6 +91,7 @@ export const RECOMMENDED: Project[] = [
     location: "Quận 2 · TP.HCM",
     tagline: "Trung tâm mới của Sài Gòn",
     price: "Từ 12 tỷ",
+    pricePerSqm: "Từ 155 triệu/m²",
     status: "Sắp mở bán",
     match: 85,
     image: IMG.towerB,
@@ -98,6 +104,7 @@ export const RECOMMENDED: Project[] = [
     location: "Tây Mỗ · Hà Nội",
     tagline: "Sống trọn phía Tây",
     price: "Từ 4.1 tỷ",
+    pricePerSqm: "Từ 68 triệu/m²",
     status: "Nhận nhà ngay",
     match: 83,
     image: IMG.towerC,
@@ -106,10 +113,10 @@ export const RECOMMENDED: Project[] = [
 
 // 06 — Full catalogue
 export const CATALOGUE: Project[] = [
-  { id: "lumiere-riverside", slug: "lumiere-riverside", name: "Lumière Riverside", collection: "Lumière Series", location: "TP. Thủ Đức", tagline: "Ven sông An Phú", price: "Từ 7.2 tỷ", status: "Đang mở bán", match: 0, image: IMG.towerA },
-  { id: "the-global-city", slug: "the-global-city", name: "The Global City", collection: "Branded Residences", location: "Quận 2", tagline: "Trung tâm mới của Sài Gòn", price: "Từ 12 tỷ", status: "Sắp mở bán", match: 0, image: IMG.towerB },
-  { id: "masteri-west-heights", slug: "masteri-west-heights", name: "Masteri West Heights", collection: "Masteri Collection", location: "Tây Mỗ · Hà Nội", tagline: "Sống trọn phía Tây", price: "Từ 4.1 tỷ", status: "Nhận nhà ngay", match: 0, image: IMG.towerC },
-  { id: "lumiere-boulevard", slug: "lumiere-boulevard", name: "Lumière Boulevard", collection: "Lumière Series", location: "TP. Thủ Đức", tagline: "Nhịp sống đại lộ", price: "Từ 8.6 tỷ", status: "Đang mở bán", match: 0, image: IMG.towerD },
+  { id: "lumiere-riverside", slug: "lumiere-riverside", name: "Lumière Riverside", collection: "Lumière Series", location: "TP. Thủ Đức", tagline: "Ven sông An Phú", price: "Từ 7.2 tỷ", pricePerSqm: "Từ 105 triệu/m²", status: "Đang mở bán", match: 0, image: IMG.towerA },
+  { id: "the-global-city", slug: "the-global-city", name: "The Global City", collection: "Branded Residences", location: "Quận 2", tagline: "Trung tâm mới của Sài Gòn", price: "Từ 12 tỷ", pricePerSqm: "Từ 155 triệu/m²", status: "Sắp mở bán", match: 0, image: IMG.towerB },
+  { id: "masteri-west-heights", slug: "masteri-west-heights", name: "Masteri West Heights", collection: "Masteri Collection", location: "Tây Mỗ · Hà Nội", tagline: "Sống trọn phía Tây", price: "Từ 4.1 tỷ", pricePerSqm: "Từ 68 triệu/m²", status: "Nhận nhà ngay", match: 0, image: IMG.towerC },
+  { id: "lumiere-boulevard", slug: "lumiere-boulevard", name: "Lumière Boulevard", collection: "Lumière Series", location: "TP. Thủ Đức", tagline: "Nhịp sống đại lộ", price: "Từ 8.6 tỷ", pricePerSqm: "Từ 118 triệu/m²", status: "Đang mở bán", match: 0, image: IMG.towerD },
 ];
 
 export const AGENTS = [
@@ -131,4 +138,55 @@ export const SOCIAL = [
   { handle: "@clb.ngoisao", type: "CLB Ngôi sao review", title: "Diễn viên A tham quan penthouse One Central", views: "1.4M", likes: "142K", tag: "CLB Ngôi sao" },
   { handle: "@koc.landvy", type: "KOC review", title: "KOC review căn 2PN The Global City", views: "389K", likes: "33K", tag: "KOC" },
   { handle: "@koc.reviewnha", type: "KOC review", title: "Soi thật căn hộ mẫu Masteri Grand View", views: "455K", likes: "37K", tag: "KOC" },
+];
+
+// Mức tăng giá trung bình theo năm (thị trường thứ cấp căn hộ hàng hiệu)
+export const PRICE_GROWTH = [
+  { year: "2022", pct: 8.4 },
+  { year: "2023", pct: 11.2 },
+  { year: "2024", pct: 13.7 },
+  { year: "2025", pct: 16.5 },
+];
+
+export type LoyaltyTier = {
+  tier: string;
+  tagline: string;
+  threshold: string;
+  perks: string[];
+  featured?: boolean;
+};
+
+// Chương trình khách hàng thân thiết — Masterise Privé
+export const LOYALTY_TIERS: LoyaltyTier[] = [
+  {
+    tier: "Silver",
+    tagline: "Khởi đầu đặc quyền",
+    threshold: "Sở hữu căn hộ đầu tiên",
+    perks: [
+      "Ưu tiên nhận thông tin & giữ chỗ đợt mở bán",
+      "Quà tân gia và chăm sóc cư dân riêng",
+      "Mời tham dự sự kiện ra mắt dự án",
+    ],
+  },
+  {
+    tier: "Gold",
+    tagline: "Đồng hành dài lâu",
+    threshold: "Từ 2 giao dịch hoặc giới thiệu thành công",
+    perks: [
+      "Chiết khấu cộng dồn cho giao dịch tiếp theo",
+      "Chuyên viên tư vấn danh mục đầu tư riêng",
+      "Đặc quyền tại chuỗi tiện ích và đối tác cao cấp",
+    ],
+    featured: true,
+  },
+  {
+    tier: "Diamond",
+    tagline: "Đẳng cấp tinh hoa",
+    threshold: "Nhà đầu tư & cư dân thân thiết",
+    perks: [
+      "Ưu tiên tuyệt đối giỏ hàng đẹp trước mở bán",
+      "Sự kiện private, du lịch trải nghiệm quốc tế",
+      "Quản gia và dịch vụ concierge cá nhân hóa",
+    ],
+  },
 ];

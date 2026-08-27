@@ -1,123 +1,114 @@
-# Plan: Masterise Homes — Property Project Detail Page
+# Plan: Restructure Masterise Homepage & Project Detail (mobile-first)
 
 ## Context
-The Masterise Homes landing page (`src/App.tsx`) is a single-page scrolling site. Its project
-cards have a "Khám phá →" button that is currently **inert** (no `onClick`, goes nowhere). We need
-a dedicated, responsive **project detail page** that opens when a user clicks "Khám phá", so buyers
-can evaluate available units and submit a qualified consultation request — without leaving the
-premium champagne/bronze/espresso aesthetic of the existing site.
+The user wants both pages re-architected around a new information order and interaction model —
+closer to Airbnb/Shopee listing-detail logic — while **keeping the existing design language
+intact**: champagne→bronze→espresso tokens (`src/index.css`), Playfair Display + Manrope,
+`rounded-2xl` cards, Unsplash imagery, and the current card visual style. Only **structure +
+interaction** change, per the user's constraint: "Giữ nguyên design language, typography, màu sắc,
+hình ảnh và phong cách card; chỉ thay đổi cấu trúc và interaction."
 
-Note on palette: the feature brief mentions "emerald green and champagne gold", but the actual
-existing landing page uses the **champagne → bronze → espresso** token system (`src/index.css`).
-Per the brief's core instruction ("preserving the … visual style of the existing landing page"), we
-**preserve the real existing tokens** — no emerald is introduced.
+Current homepage (`src/App.tsx`) leads with a hero banner + intent form, a homepage 360° teaser
+(`Spin360`), a Shopee-style project grid (`ProjectDiscovery`), an agents section (`StarClub`),
+social masonry (`SocialFeed`), a project carousel (`ProjectsForYou`), and a conversion form. The
+detail page (`src/ProjectDetailPage.tsx`) currently: header → banner hero → overview/amenities →
+360° → CtaBand → timeline → CtaBand → inventory → agents → form, with no gallery, no social, no
+3D tour, and no footer.
 
-## Approach (decisions)
-- **Navigation: lifted view-state in `App` + a tiny `NavContext`, NO router.** The site has no
-  existing routes and only needs two views (landing ↔ detail); installing `react-router-dom` is not
-  justified. `App` becomes stateful and conditionally renders either the existing landing tree or
-  the detail page. A small context (`useNav()` → `{ goToProject(slug), goHome() }`) avoids
-  prop-drilling through `ProjectsForYou`. Add cheap browser-back + shareable URLs via
-  `history.pushState`/`popstate` and a `?du-an=<slug>` query param (zero new deps).
-- **File organization mirrors the existing idiom** (App.tsx already holds many components in one
-  file): the whole detail page + its subsections live in **one new `src/ProjectDetailPage.tsx`**;
-  the rich sample data + types live in **one new `src/lib/project-detail.ts`**. No `components/project/`
-  sprawl.
-- **Project identity:** add `id`/`slug` to the `Project` type (it currently has none). Detail data
-  is a keyed `Record<slug, ProjectDetail>` with `getProjectDetail(slug)` that falls back to a DEFAULT
-  detail whose hero fields (name/location/price/image) are overridden from the matching `Project` —
-  so every card opens a coherent page while only the hero projects need fully authored data.
-- **Reuse** existing primitives: `Reveal` (`@/components/Reveal`), `Pill` (export it from App.tsx or
-  re-declare a local one in the detail file), design tokens, the `StickyCTA` pattern, section layout
-  (`mx-auto max-w-[1240px] px-6 py-20 md:px-10 md:py-28`), fluid hero type (`text-[38px] … md:text-[64px]`).
+### Decided defaults (adjust at review)
+- **Loyalty section = membership tiers** (Silver / Gold / Diamond), each with a short perk list.
+- **CTA density**: honor "không lặp lại CTA quá nhiều" — remove the two mid-page `CtaBand`s and the
+  extra Overview/Timeline buttons added in prior turns. Keep only: main-info CTA, agent contact,
+  the form, and the sticky bar.
+- **Price "Từ xx triệu/m²"**: add authored `pricePerSqm` to each `Project`; on detail derive the
+  "từ" figure as `min(unit.price / unit.area)` across `d.units`.
+- **Price-growth chart**: custom inline SVG (no chart lib in `package.json`); follow the `dataviz`
+  skill for palette/marks. 4 points (2023–2026) authored in `site.ts`.
+- **No instructional microcopy** (kéo/vuốt/chạm…) anywhere; keep numeric counters only.
 
-## Files to change / create
+## Shared refactors (do first)
+Extract inline pieces from `App.tsx` into reusable components (the detail page reuses social + footer):
+- `src/components/SocialProof.tsx` — the masonry video grid (type-filter chips + varied aspect
+  ratios) currently inside `SocialFeed`. Reads `SOCIAL` from `src/lib/site.ts`. Prop `compact?`.
+- `src/components/Footer.tsx` — move the existing `Footer` out of `App.tsx`; import in both pages.
+- `src/components/StickyContactCTA.tsx` — one sticky bar: **"Gọi tư vấn"** (`tel:`) + **"Để lại
+  thông tin"** (scroll to form). Replaces homepage `StickyCTA` and `DetailStickyCTA`; takes a
+  `formId` prop ("convert" | "consult"); appears after `scrollY>500`. Remove the `bg-emerald-500`
+  dot — use bronze/champagne.
 
-### 1. `src/lib/site.ts` (MODIFY)
-- Add `id: string` and `slug: string` to the `Project` type.
-- Add `id`/`slug` (slugified name) to every `RECOMMENDED` and `CATALOGUE` entry.
-- Export the currently-private `u(id,w,h)` Unsplash helper (needed by detail data), or add the new
-  interior/floorplan image keys the detail page needs to the existing `IMG` object.
+## Data — `src/lib/site.ts`
+- Add `pricePerSqm: string` (e.g. `"Từ 125 triệu/m²"`) to `Project` + every RECOMMENDED/CATALOGUE entry.
+- `export const PRICE_GROWTH = [{ year, pct }]` — 4 points (2023–2026) for the chart.
+- `export const LOYALTY_TIERS = [{ tier, tagline, perks: string[] }]` — Silver/Gold/Diamond.
 
-### 2. `src/lib/project-detail.ts` (NEW) — data + types
-Types and a `PROJECT_DETAILS: Record<string, ProjectDetail>` keyed by slug, plus
-`getProjectDetail(slug): ProjectDetail` (keyed lookup with Project-derived fallback) and a small
-`vnd(n)` formatter ("9,8 tỷ" / "980 triệu").
-```ts
-type Unit = { code; tower; type; bedrooms; area /*m²*/; price /*VND*/; direction; view; floor;
-              status: "available" | "hold" | "sold" };
-type Amenity = { icon: string; label: string; desc: string };
-type Milestone = { date /*"05/2026"*/; title; status: "done"|"in-progress"|"upcoming"; desc; image };
-type ProjectDetail = { slug; overview; developer; handover; location; landArea; totalUnits;
-                       towers: string[]; priceFrom: number; heroImages: string[];
-                       tourFrames: string[]; amenities: Amenity[]; timeline: Milestone[];
-                       units: Unit[] /* ~24 for realistic filtering */ };
-```
-Author realistic Vietnamese data for the 3 `RECOMMENDED` projects (towers "Tòa Lumière 1/2",
-unit types "Điển hình/Căn góc/Duplex/Penthouse", views "View sông Sài Gòn/nội khu/thành phố",
-directions "Đông Nam" …, prices in VND, handover "Quý IV/2027", developer "Masterise Homes").
+## Homepage — `src/App.tsx` (new order)
+Tree: `Header → CollectionCarousel → SocialProof → HeritageBrand → LoyaltyProgram → Conversion →
+Footer → StickyContactCTA`.
+- **Remove** `Hero`, `Spin360`, `ProjectDiscovery`, `StarClub`, `ProjectsForYou`, and the dead
+  `WhyBuyNow` from the tree (delete now-unused functions). No hero banner, no 360° on home.
+- **CollectionCarousel** ("Khám phá bộ sưu tập dự án"): rework the existing `ProjectsForYou` snap
+  scroller (~line 382) over `ALL_PROJECTS` into a **large, center-focused** carousel (peeking
+  neighbors, e.g. `w-[86%] sm:w-[64%] lg:w-[46%]`, `snap-center`). Each card reuses `ProjectCard`
+  visual, showing image, name, location, `pricePerSqm`, and single CTA **"Khám phá dự án"** →
+  `nav.goToProject(slug)`. Keep the shadow-clip fix (generous `pb`, negative `mb`).
+- **SocialProof**: `<SocialProof />` — placed before living-space/brand content per "social proof
+  phải xuất hiện trước phần trải nghiệm không gian sống".
+- **HeritageBrand** ("Di sản và uy tín"): reuse `WhyMasterise` stats and **add the price-growth
+  chart** (inline SVG from `PRICE_GROWTH`, `dataviz` palette) in place of the static image column.
+- **LoyaltyProgram** (new): 3 tier cards from `LOYALTY_TIERS` in the existing card style.
+- **Conversion**: keep form section (id `convert`); single submit CTA.
 
-### 3. `src/ProjectDetailPage.tsx` (NEW) — the page + all its sections in one file
-Exports `default function ProjectDetailPage({ slug, onBack })`. Resolves
-`detail = getProjectDetail(slug)`. Runs a scroll-to-top effect on mount. Composes (each wrapped in
-`Reveal`):
-1. **DetailHeader** — logo (→ `goHome`), "← Về trang chủ" back link, primary "Nhận bảng giá" CTA
-   (scrolls to consult form). Reuses the fixed/blur-on-scroll pattern from `Header`.
-2. **DetailHero** — project name (fluid `text-[38px]…md:text-[64px]`), location, "Giá từ {priceFrom}",
-   "Nhận bảng giá" CTA, hero image with gradient overlay + key-fact chips (handover, totalUnits, landArea).
-3. **OverviewAmenities** — overview paragraph + key-facts row + amenities grid (icon + label + desc).
-4. **Tour360** — simulated drag-to-rotate 360° tour over `detail.tourFrames` using Pointer Events
-   (mouse + touch, no dep); "Kéo để xoay 360°" hint, frame preloading to avoid flicker, loading shimmer.
-5. **ProgressTimeline** — monthly milestones (image + date + status chip Hoàn thành/Đang thi công/Sắp tới + desc).
-6. **InventoryTable** — filter bar + results with **loading/empty/error/ready** states (see below).
-7. **AgentDirectory** — agent cards (photo, name, title, verified ★ rating, deals) with "Gọi" (`tel:`)
-   + "Zalo" (`https://zalo.me/…`) buttons. Extend `AGENTS` with `phone`/`zalo` (in project-detail.ts).
-8. **ConsultForm** — name / phone / preferred unit / contact time with validation +
-   loading/success/error (see below).
-9. **UnitModal** — controlled by InventoryTable; fixed overlay + `rounded-2xl` panel (see below).
-10. **DetailStickyCTA** — mobile-only (`lg:hidden`) sticky pill after `scrollY>500`: "Gọi ngay" (`tel:`)
-    + "Nhận bảng giá" (scroll to form). Clones `StickyCTA`.
+## Detail page — `src/ProjectDetailPage.tsx` (new order)
+Tree: `DetailHeader → Gallery → MainInfo → Tour360(per-unit) → Overview(collapsible) → SocialProof
+→ RoomTour3D → Amenities(collapsible) → ProgressTimeline → InventoryTable → AgentDirectory →
+ConsultForm → Footer → StickyContactCTA`.
+- **Remove** `DetailHero` (banner) and both `CtaBand` usages + the `CtaBand` component. Move key CTA
+  into `MainInfo`.
+- **Gallery** (new, top): swipeable track over `[d.heroImage, ...d.gallery]` using the pointer-drag/
+  snap technique already in `Tour360`; **image counter** `n/total` overlay. No hint text.
+- **MainInfo** (new): name, location, price "Từ {min triệu/m²}"; one primary CTA "Đăng ký tư vấn".
+- **Tour360 (per-unit)**: add a unit selector (chips from a representative subset of `d.units`),
+  label **only `"{bedrooms} PN · {area} m²"`**; swap the frame set per selected unit (deterministic
+  mapping over existing frames). Remove the "↔ Kéo để xoay 360°" hint; keep `frame/total` counter.
+- **Overview** (split from `OverviewAmenities`): always show **Vị trí + Thời gian bàn giao**; other
+  facts (chủ đầu tư, tổng số căn, overview paragraph) behind a collapse/expand toggle.
+- **SocialProof**: `<SocialProof compact />` — same component as homepage.
+- **RoomTour3D** (new): CTA **"Trải nghiệm mô hình 3D"** opening a fixed overlay simulating a 3D
+  model viewer of the **selected unit** (drag-rotate frames + wireframe/HUD styling + unit label;
+  Escape/backdrop close, body-scroll lock like `UnitModal`). No instruction text.
+- **Amenities** ("Tiện ích và không gian sống"): keep icon+label+desc, add an image per item (reuse
+  `IMG.*`), show first ~4 with collapse/expand toggle.
+- **ProgressTimeline**: keep scroller + auto-focus latest; **remove** the "Kéo ngang…" hint and the
+  two CTA buttons added earlier.
+- **InventoryTable**: change price display to **"{triệu/m²}"** (`price/area`) in desktop table +
+  mobile cards; keep filters/collapse/states. Update `UnitModal` price line similarly.
+- **AgentDirectory**, **ConsultForm**: keep; ConsultForm stays the single late-page form.
+- **Footer**: add `<Footer />` (shared) — detail page currently has none.
+- **StickyContactCTA**: shared bar (`formId="consult"`).
 
-#### Stateful behaviour
-- **InventoryTable:** filters = `{ tower, unitType, bedrooms, areaBucket, priceBucket, status }`;
-  discrete facets reuse `Pill`, ranges use `rounded-xl` `<select>`; "Xóa bộ lọc" reset. On mount and
-  on any filter change: set `loading` → `setTimeout(~450ms)` → client-side filter `detail.units`
-  inside try/catch → `ready` | `empty` | `error`. States: skeleton pulse rows (loading); "Không có
-  căn phù hợp bộ lọc" + reset (empty); "Không tải được bảng hàng" + "Thử lại" (error); responsive
-  results (real `<table>` on md+, stacked cards on mobile) with status chips
-  (available=bronze, hold=champagne, sold=muted/strikethrough) and a "Xem chi tiết" action per row.
-- **UnitModal:** `selectedUnit` state in InventoryTable; renders when non-null. `bg-ink/60 backdrop-blur`
-  overlay, `rounded-2xl bg-cream` panel with all unit fields + image + price + CTAs ("Nhận bảng giá"
-  → form, "Liên hệ chuyên viên"). Close on X / backdrop / Escape; lock body scroll while open;
-  `role="dialog"` `aria-modal`, focus close button on open.
-- **ConsultForm:** validate on submit + blur — name non-empty, phone `/^(0|\+84)\d{9}$/`, contact
-  time required; inline errors; submit disabled while invalid. On submit: `submitting` (spinner) →
-  `setTimeout` → `success` (confirmation card, replaces form) or `error` (message + retained values +
-  retry). No backend.
-- **Tour360:** `frame`/`dragging`/`startX`/`startFrame`; `onPointerDown/Move/Up` + `setPointerCapture`
-  map drag distance to frame delta (modulo wrap); render active frame, preload others; loading shimmer
-  until decoded.
+## Interaction / craft rules applied
+- Mobile-first, one-hand: swipeable carousels/gallery; sticky bar at thumb reach; targets ≥44px.
+- Tight vertical rhythm: keep tuned mobile paddings (`py-8/py-10` mobile, `md:py-12/py-20`); apply
+  same scale to new sections.
+- No swipe/drag/tap microcopy; counters allowed. Single sticky CTA + few conversion-point CTAs.
 
-### 4. `src/App.tsx` (MODIFY)
-- **`App` (lines 784-802):** add `route` state (`{view:"home"} | {view:"project"; slug}`); create +
-  provide `NavContext` with `goToProject(slug)` (setRoute + `window.scrollTo(0,0)` + `pushState`) and
-  `goHome()`; parse `?du-an=` on first mount; add `popstate` listener; conditionally render existing
-  landing tree vs `<ProjectDetailPage slug={route.slug} onBack={goHome} />`.
-- **`ProjectCard` "Khám phá" button (lines 275-281):** add `onClick={() => useNav().goToProject(p.slug)}`.
-- Export `Pill` (or the detail file re-declares its own minimal copy) for reuse.
-- **Optional:** repoint `ProjectDiscovery` catalogue cards (lines 495-592) from `#convert` to
-  `goToProject(slug)` for consistency.
+## Files
+- `src/lib/site.ts` — `pricePerSqm`, `PRICE_GROWTH`, `LOYALTY_TIERS`, Project type.
+- `src/components/SocialProof.tsx`, `Footer.tsx`, `StickyContactCTA.tsx` — new shared components.
+- `src/App.tsx` — new homepage tree + CollectionCarousel + HeritageBrand chart + LoyaltyProgram; drop dead sections.
+- `src/ProjectDetailPage.tsx` — new order + Gallery, MainInfo, per-unit Tour360, collapsible
+  Overview/Amenities, RoomTour3D, per-m² inventory, shared Footer/Sticky.
+- Invoke the `dataviz` skill before building the price-growth chart.
 
 ## Verification
-1. `npx tsc --noEmit` — new files type-check; the `Project` id/slug change compiles across `site.ts` consumers.
-2. Dev server (already running): click "Khám phá" on each recommended card → detail page opens,
-   scrolls to top, hero reflects the clicked project; landing page remains intact via back link and
-   browser Back; refreshing a `?du-an=<slug>` URL restores the detail view.
-3. Inventory: toggle each filter → loading skeleton → results; impossible filter combo → empty state;
-   trigger error branch → error + "Thử lại" recovers.
-4. UnitModal: open from a row; Escape/backdrop/X close; body scroll locked while open.
-5. ConsultForm: empty submit → validation errors; bad phone → error; valid → submitting → success.
-6. Tour360: drag rotates frames on desktop (mouse) and mobile (touch) without flicker.
-7. Responsive audit at 375 / 768 / 1280px: table collapses to cards, mobile sticky CTA shows, header
-   CTA visible on lg.
-8. Confirm no emerald/green introduced and no new dependency added to `package.json`.
+1. `npx tsc --noEmit` (filter `npm notice`) — clean.
+2. `figma make verify-bootstrap` — `{"state":"success"…}`.
+3. Manual at **375px first**:
+   - Home order: carousel → social → heritage(+chart) → loyalty → form → footer; no hero banner /
+     no home 360°; carousel centers active card; cards show `triệu/m²` + "Khám phá dự án" → detail.
+   - Detail order matches spec; gallery swipes with working counter; 360° changes per unit and labels
+     show only "PN · diện tích"; overview & amenities collapse/expand; "Trải nghiệm mô hình 3D" opens
+     the simulated viewer for the selected unit and closes via Escape/backdrop; inventory prices read
+     "triệu/m²"; footer present.
+   - Sticky bar shows "Gọi tư vấn" + "Để lại thông tin" and scrolls to the form on both pages.
+   - No swipe/drag/tap instruction text; spacing tight; no emerald/green; no new dependency.

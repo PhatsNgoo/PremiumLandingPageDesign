@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { Reveal } from "./components/Reveal";
-import { AGENTS } from "./lib/site";
+import { SocialProof } from "./components/SocialProof";
+import { ListingSection } from "./components/ListingSection";
+import { Footer } from "./components/Footer";
+import { StickyContactCTA } from "./components/StickyContactCTA";
+import { AGENTS, IMG } from "./lib/site";
+import { listingsByProject } from "./lib/listings";
 import {
   getProjectDetail,
   vnd,
@@ -39,56 +44,15 @@ function Pill({
 const scrollTo = (id: string) =>
   document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 const scrollToForm = () => scrollTo("consult");
-const scrollToInventory = () => scrollTo("inventory");
 
-/* ----------------------------------------------------------- conversion band */
+/** Đơn giá triệu/m² của một căn. */
+const perSqm = (u: Unit) => Math.round(u.price / u.area / 1_000_000);
+const unitLabel = (u: Unit) => `${u.bedrooms} PN · ${u.area} m²`;
 
-function CtaBand({
-  eyebrow,
-  title,
-  sub,
-  primary,
-  onPrimary,
-  secondary,
-  onSecondary,
-}: {
-  eyebrow: string;
-  title: string;
-  sub: string;
-  primary: string;
-  onPrimary: () => void;
-  secondary?: string;
-  onSecondary?: () => void;
-}) {
-  return (
-    <section className="mx-auto max-w-[1240px] px-6 md:px-10">
-      <Reveal>
-        <div className="flex flex-col items-start gap-6 overflow-hidden rounded-2xl bg-espresso px-6 py-8 text-cream md:flex-row md:items-center md:justify-between md:px-10 md:py-10">
-          <div className="max-w-2xl">
-            <p className="font-sans text-[11px] uppercase tracking-[0.2em] text-champagne">{eyebrow}</p>
-            <h3 className="mt-2 font-display text-2xl font-light leading-[1.15] md:text-3xl">{title}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-cream/70">{sub}</p>
-          </div>
-          <div className="flex shrink-0 flex-wrap gap-3">
-            <button
-              onClick={onPrimary}
-              className="rounded-full bg-champagne px-7 py-3.5 font-sans text-sm text-espresso transition-transform duration-300 hover:-translate-y-0.5"
-            >
-              {primary}
-            </button>
-            {secondary && onSecondary && (
-              <button
-                onClick={onSecondary}
-                className="rounded-full border border-cream/30 px-7 py-3.5 font-sans text-sm text-cream transition-colors duration-300 hover:border-champagne hover:text-champagne"
-              >
-                {secondary}
-              </button>
-            )}
-          </div>
-        </div>
-      </Reveal>
-    </section>
-  );
+/** Xoay danh sách khung hình theo offset để nội dung đổi theo căn được chọn. */
+function framesFor(base: string[], offset: number) {
+  const k = ((offset % base.length) + base.length) % base.length;
+  return [...base.slice(k), ...base.slice(0, k)];
 }
 
 /* --------------------------------------------------------------- 00 header */
@@ -129,149 +93,101 @@ function DetailHeader({ onBack }: { onBack: () => void }) {
   );
 }
 
-/* --------------------------------------------------------------- 01 hero */
+/* --------------------------------------------------------------- 02 gallery */
 
-function DetailHero({ d }: { d: ReturnType<typeof getProjectDetail> }) {
+function Gallery({ images, name }: { images: string[]; name: string }) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const [idx, setIdx] = useState(0);
+
+  const onScroll = () => {
+    const box = scroller.current;
+    if (!box) return;
+    setIdx(Math.round(box.scrollLeft / box.clientWidth));
+  };
+
   return (
-    <section className="relative overflow-hidden bg-espresso pt-24 text-cream md:pt-32">
-      <div className="absolute inset-0">
-        <img src={d.heroImage} alt={d.name} className="h-full w-full object-cover opacity-45" />
-        <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/70 to-ink/40" />
-      </div>
-      <div className="relative mx-auto max-w-[1240px] px-6 pb-14 pt-10 md:px-10 md:pb-20 md:pt-16">
-        <Reveal>
-          <p className="font-sans text-[11px] uppercase tracking-[0.22em] text-champagne">
-            {d.developer} · Branded Residences
-          </p>
-          <h1 className="mt-3 max-w-3xl font-display text-[38px] font-light leading-[1.08] tracking-[-0.02em] sm:text-[52px] sm:leading-[1.06] md:text-[64px]">
-            {d.name}
-          </h1>
-          <p className="mt-4 flex items-center gap-2 font-sans text-sm text-cream/80">
-            <span aria-hidden>◍</span> {d.location}
-          </p>
-        </Reveal>
-        <Reveal delay={140}>
-          <div className="mt-8 flex flex-wrap items-end gap-x-10 gap-y-6">
-            <div>
-              <p className="font-sans text-[11px] uppercase tracking-[0.16em] text-cream/55">Giá bán từ</p>
-              <p className="font-display text-4xl text-champagne md:text-5xl">{vnd(d.priceFrom)}</p>
+    <section className="pt-[60px] md:pt-[68px]">
+      <div className="relative">
+        <div
+          ref={scroller}
+          onScroll={onScroll}
+          className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {images.map((src, i) => (
+            <div key={i} className="w-full shrink-0 snap-center">
+              <div className="aspect-[4/3] overflow-hidden bg-champagne md:aspect-[16/8]">
+                <img src={src} alt={`${name} - hình ${i + 1}`} className="h-full w-full object-cover" draggable={false} />
+              </div>
             </div>
+          ))}
+        </div>
+        <span className="absolute bottom-4 right-4 rounded-full bg-ink/55 px-3 py-1.5 font-sans text-[12px] text-cream backdrop-blur">
+          {idx + 1}/{images.length}
+        </span>
+        <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-1.5">
+          {images.map((_, i) => (
+            <span
+              key={i}
+              className={`h-1.5 rounded-full transition-all duration-300 ${i === idx ? "w-6 bg-champagne" : "w-1.5 bg-cream/50"}`}
+            />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------------------------------------------------- 03 main info */
+
+function MainInfo({ d }: { d: ReturnType<typeof getProjectDetail> }) {
+  const fromPerSqm = Math.min(...d.units.map(perSqm));
+  return (
+    <section className="mx-auto max-w-[1240px] px-6 pb-10 pt-8 md:px-10 md:pb-16 md:pt-12">
+      <Reveal>
+        <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <div>
+            <p className="font-sans text-[11px] uppercase tracking-[0.2em] text-bronze">
+              {d.developer} · Branded Residences
+            </p>
+            <h1 className="mt-2 max-w-2xl font-display text-[34px] font-light leading-[1.08] tracking-[-0.02em] text-espresso sm:text-[46px] md:text-[56px]">
+              {d.name}
+            </h1>
+            <p className="mt-3 flex items-center gap-2 font-sans text-sm text-espresso/70">
+              <span aria-hidden>◍</span> {d.location}
+            </p>
+          </div>
+          <div className="shrink-0">
+            <p className="font-sans text-[11px] uppercase tracking-[0.16em] text-espresso/50">Giá bán</p>
+            <p className="font-display text-4xl text-bronze-deep">Từ {fromPerSqm} triệu/m²</p>
             <button
               onClick={scrollToForm}
-              className="rounded-full bg-champagne px-7 py-3.5 font-sans text-sm text-espresso transition-transform duration-300 hover:-translate-y-0.5"
+              className="mt-4 w-full rounded-full bg-espresso px-7 py-3.5 font-sans text-sm text-cream transition-all duration-300 hover:-translate-y-0.5 hover:bg-bronze-deep md:w-auto"
             >
-              Nhận bảng giá &amp; chính sách →
-            </button>
-            <button
-              onClick={scrollToInventory}
-              className="rounded-full border border-cream/30 px-7 py-3.5 font-sans text-sm text-cream transition-colors duration-300 hover:border-champagne hover:text-champagne"
-            >
-              Xem bảng hàng ↓
+              Đăng ký tư vấn →
             </button>
           </div>
-          <p className="mt-4 flex items-center gap-2 font-sans text-[13px] text-cream/75">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-rose-500" />
-            Ưu đãi đợt mở bán giới hạn - chỉ còn vài giỏ hàng đẹp trong tháng này.
-          </p>
-        </Reveal>
-        <Reveal delay={220}>
-          <div className="mt-10 grid max-w-2xl grid-cols-2 gap-px overflow-hidden rounded-2xl border border-cream/15 bg-cream/10 sm:grid-cols-4">
-            {[
-              { l: "Bàn giao", v: d.handover },
-              { l: "Quy mô", v: `${d.totalUnits.toLocaleString("vi-VN")} căn` },
-              { l: "Diện tích", v: d.landArea },
-              { l: "Số tòa", v: `${d.towers.length} tòa` },
-            ].map((f) => (
-              <div key={f.l} className="bg-espresso/60 px-4 py-4 backdrop-blur">
-                <p className="font-sans text-[10px] uppercase tracking-[0.14em] text-champagne">{f.l}</p>
-                <p className="mt-1 font-display text-lg text-cream">{f.v}</p>
-              </div>
-            ))}
-          </div>
-        </Reveal>
-      </div>
+        </div>
+      </Reveal>
     </section>
   );
 }
 
-/* ---------------------------------------------------- 02 overview + amenities */
+/* --------------------------------------------------------------- 04 tour 360 */
 
-function AmenityIcon({ name }: { name: string }) {
-  const common = { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
-  const paths: Record<string, ReactElement> = {
-    pool: <><path d="M2 16c1.5 0 1.5 1 3 1s1.5-1 3-1 1.5 1 3 1 1.5-1 3-1 1.5 1 3 1 1.5-1 3-1" /><path d="M6 14V5a2 2 0 0 1 4 0M14 14V5a2 2 0 0 1 4 0" /></>,
-    gym: <><path d="M6.5 6.5 17.5 17.5M4 10l-1 1 3 3-1 1M20 14l1-1-3-3 1-1M8 8 6 6M16 16l2 2" /></>,
-    spa: <><path d="M12 22c4-3 7-6 7-11a7 7 0 0 0-14 0c0 5 3 8 7 11Z" /><path d="M12 15a3 3 0 0 0 0-6 3 3 0 0 0 0 6Z" /></>,
-    park: <><path d="M12 22v-6M8 16a4 4 0 0 1-1-8 5 5 0 0 1 10 0 4 4 0 0 1-1 8Z" /></>,
-    kids: <><circle cx="12" cy="6" r="2.5" /><path d="M5 21c0-4 3-7 7-7s7 3 7 7" /></>,
-    lounge: <><path d="M4 18v-6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v6M4 14h16M7 9V7a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2" /></>,
-    shop: <><path d="M4 9h16l-1 11H5L4 9ZM8 9V6a4 4 0 0 1 8 0v3" /></>,
-    security: <><path d="M12 22s8-3 8-10V5l-8-3-8 3v7c0 7 8 10 8 10Z" /><path d="m9 12 2 2 4-4" /></>,
-  };
-  return <svg {...common}>{paths[name] ?? paths.security}</svg>;
-}
-
-function OverviewAmenities({ d }: { d: ReturnType<typeof getProjectDetail> }) {
-  return (
-    <section className="mx-auto max-w-[1240px] px-6 py-12 md:px-10 md:py-24">
-      <div className="grid gap-12 lg:grid-cols-[1fr_1.1fr]">
-        <Reveal>
-          <h2 className="font-display text-4xl font-light leading-[1.05] text-espresso md:text-5xl">
-            Tổng quan dự án
-          </h2>
-          <p className="mt-5 max-w-md text-[15px] leading-relaxed text-espresso/70">{d.overview}</p>
-          <dl className="mt-8 grid grid-cols-2 gap-x-8 gap-y-5">
-            {[
-              { l: "Chủ đầu tư", v: d.developer },
-              { l: "Vị trí", v: d.location },
-              { l: "Thời gian bàn giao", v: d.handover },
-              { l: "Tổng số căn", v: `${d.totalUnits.toLocaleString("vi-VN")} căn hộ` },
-            ].map((f) => (
-              <div key={f.l}>
-                <dt className="font-sans text-[11px] uppercase tracking-[0.14em] text-espresso/45">{f.l}</dt>
-                <dd className="mt-1 font-display text-lg text-espresso">{f.v}</dd>
-              </div>
-            ))}
-          </dl>
-          <button
-            onClick={scrollToForm}
-            className="mt-8 inline-flex items-center gap-2 rounded-full bg-espresso px-7 py-3.5 font-sans text-sm text-cream transition-all duration-300 hover:-translate-y-0.5 hover:bg-bronze-deep"
-          >
-            Đăng ký tư vấn
-            <span aria-hidden>→</span>
-          </button>
-        </Reveal>
-        <Reveal delay={120}>
-          <h3 className="font-display text-2xl font-light text-espresso">Tiện ích đẳng cấp</h3>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">
-            {d.amenities.map((a) => (
-              <div
-                key={a.label}
-                className="flex gap-4 rounded-2xl border border-line bg-cream p-4 transition-shadow duration-500 hover:shadow-[0_20px_44px_-36px_rgba(43,35,26,0.6)]"
-              >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-sand text-bronze-deep">
-                  <AmenityIcon name={a.icon} />
-                </span>
-                <div>
-                  <p className="font-display text-lg leading-tight text-espresso">{a.label}</p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-espresso/60">{a.desc}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </Reveal>
-      </div>
-    </section>
-  );
-}
-
-/* --------------------------------------------------------------- 03 tour 360 */
-
-function Tour360({ frames }: { frames: string[] }) {
+function Tour360({
+  d,
+  units,
+  selected,
+  onSelect,
+}: {
+  d: ReturnType<typeof getProjectDetail>;
+  units: Unit[];
+  selected: number;
+  onSelect: (i: number) => void;
+}) {
   const [frame, setFrame] = useState(0);
-  const [loaded, setLoaded] = useState(0);
   const drag = useRef<{ startX: number; startFrame: number } | null>(null);
-  const ready = loaded >= frames.length;
+  const frames = useMemo(() => framesFor(d.tourFrames, selected * 2), [d.tourFrames, selected]);
 
   const onDown = (e: React.PointerEvent) => {
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
@@ -288,14 +204,20 @@ function Tour360({ frames }: { frames: string[] }) {
 
   return (
     <section className="bg-sand/60">
-      <div className="mx-auto max-w-[1240px] px-6 py-12 md:px-10 md:py-24">
+      <div className="mx-auto max-w-[1240px] px-6 py-10 md:px-10 md:py-16">
         <Reveal>
           <h2 className="font-display text-4xl font-light leading-[1.05] text-espresso md:text-5xl">
-            Tham quan căn hộ 360°
+            Trải nghiệm căn hộ 360°
           </h2>
-          <p className="mt-3 max-w-md text-[15px] leading-relaxed text-espresso/70">
-            Kéo ngang để xoay và khám phá không gian căn hộ mẫu như đang có mặt tại đó.
-          </p>
+        </Reveal>
+        <Reveal delay={80}>
+          <div className="mt-6 -mx-6 flex gap-2 overflow-x-auto px-6 pb-1 md:mx-0 md:flex-wrap md:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {units.map((u, i) => (
+              <Pill key={u.code} active={i === selected} onClick={() => onSelect(i)}>
+                {unitLabel(u)}
+              </Pill>
+            ))}
+          </div>
         </Reveal>
         <Reveal delay={120}>
           <div
@@ -303,27 +225,22 @@ function Tour360({ frames }: { frames: string[] }) {
             onPointerMove={onMove}
             onPointerUp={onUp}
             onPointerCancel={onUp}
-            className="relative mt-8 aspect-[16/10] cursor-ew-resize touch-none select-none overflow-hidden rounded-2xl border border-line bg-espresso md:aspect-[16/8]"
+            className="relative mt-6 aspect-[16/10] cursor-ew-resize touch-none select-none overflow-hidden rounded-2xl border border-line bg-espresso md:aspect-[16/8]"
           >
-            {/* preload all frames; only the active one is visible */}
             {frames.map((src, i) => (
               <img
                 key={i}
                 src={src}
-                alt={`Khung cảnh 360° ${i + 1}`}
+                alt={`Góc nhìn 360° ${i + 1}`}
                 draggable={false}
-                onLoad={() => setLoaded((n) => n + 1)}
                 className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-150 ${
                   i === frame ? "opacity-100" : "opacity-0"
                 }`}
               />
             ))}
-            {!ready && (
-              <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-espresso to-bronze-deep/60" />
-            )}
             <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between p-4 md:p-6">
-              <span className="rounded-full bg-ink/50 px-3 py-1.5 font-sans text-[11px] uppercase tracking-[0.16em] text-cream backdrop-blur">
-                ↔ Kéo để xoay 360°
+              <span className="rounded-full bg-ink/50 px-3 py-1.5 font-sans text-[11px] uppercase tracking-[0.14em] text-cream backdrop-blur">
+                {unitLabel(units[selected])}
               </span>
               <span className="rounded-full bg-ink/50 px-3 py-1.5 font-sans text-[11px] text-cream backdrop-blur">
                 {frame + 1}/{frames.length}
@@ -336,9 +253,7 @@ function Tour360({ frames }: { frames: string[] }) {
                 key={i}
                 onClick={() => setFrame(i)}
                 aria-label={`Khung ${i + 1}`}
-                className={`h-1.5 rounded-full transition-all duration-300 ${
-                  i === frame ? "w-8 bg-bronze" : "w-3 bg-line"
-                }`}
+                className={`h-1.5 rounded-full transition-all duration-300 ${i === frame ? "w-8 bg-bronze" : "w-3 bg-line"}`}
               />
             ))}
           </div>
@@ -348,7 +263,252 @@ function Tour360({ frames }: { frames: string[] }) {
   );
 }
 
-/* --------------------------------------------------------- 04 progress timeline */
+/* --------------------------------------------------- 05 overview (collapsible) */
+
+function Overview({ d }: { d: ReturnType<typeof getProjectDetail> }) {
+  const [open, setOpen] = useState(false);
+  const always = [
+    { l: "Vị trí", v: d.location },
+    { l: "Thời gian bàn giao", v: d.handover },
+  ];
+  const more = [
+    { l: "Chủ đầu tư", v: d.developer },
+    { l: "Tổng số căn", v: `${d.totalUnits.toLocaleString("vi-VN")} căn hộ` },
+    { l: "Diện tích khu đất", v: d.landArea },
+    { l: "Số tòa", v: `${d.towers.length} tòa` },
+  ];
+  return (
+    <section className="mx-auto max-w-[1240px] px-6 py-10 md:px-10 md:py-16">
+      <Reveal>
+        <h2 className="font-display text-4xl font-light leading-[1.05] text-espresso md:text-5xl">
+          Tổng quan dự án
+        </h2>
+        <dl className="mt-6 grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-2">
+          {always.map((f) => (
+            <div key={f.l}>
+              <dt className="font-sans text-[11px] uppercase tracking-[0.14em] text-espresso/45">{f.l}</dt>
+              <dd className="mt-1 font-display text-lg text-espresso">{f.v}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <div
+          className={`grid transition-all duration-500 ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+        >
+          <div className="overflow-hidden">
+            <dl className="mt-5 grid grid-cols-2 gap-x-8 gap-y-5">
+              {more.map((f) => (
+                <div key={f.l}>
+                  <dt className="font-sans text-[11px] uppercase tracking-[0.14em] text-espresso/45">{f.l}</dt>
+                  <dd className="mt-1 font-display text-lg text-espresso">{f.v}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-6 max-w-2xl text-[15px] leading-relaxed text-espresso/70">{d.overview}</p>
+          </div>
+        </div>
+
+        <button
+          onClick={() => setOpen((v) => !v)}
+          className="mt-6 inline-flex items-center gap-2 rounded-full border border-line px-6 py-2.5 font-sans text-sm text-espresso transition-colors duration-300 hover:border-bronze"
+        >
+          {open ? "Thu gọn" : "Xem thêm thông tin"}
+          <span aria-hidden className={`transition-transform duration-300 ${open ? "rotate-180" : ""}`}>↓</span>
+        </button>
+      </Reveal>
+    </section>
+  );
+}
+
+/* ------------------------------------------------ 07 room tour / 3D model */
+
+function RoomTour3D({ unit }: { unit: Unit }) {
+  const [open, setOpen] = useState(false);
+  const [frame, setFrame] = useState(0);
+  const drag = useRef<{ startX: number; startFrame: number } | null>(null);
+  const frames = useMemo(() => framesFor([IMG.interiorA, IMG.interiorB, IMG.interiorC, IMG.heroInterior, IMG.pool], unit.bedrooms), [unit.bedrooms]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [open]);
+
+  const onDown = (e: React.PointerEvent) => {
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    drag.current = { startX: e.clientX, startFrame: frame };
+  };
+  const onMove = (e: React.PointerEvent) => {
+    if (!drag.current) return;
+    const dx = e.clientX - drag.current.startX;
+    const step = Math.round(dx / 20);
+    setFrame((((drag.current.startFrame - step) % frames.length) + frames.length) % frames.length);
+  };
+  const onUp = () => (drag.current = null);
+
+  return (
+    <section className="mx-auto max-w-[1240px] px-6 py-10 md:px-10 md:py-16">
+      <Reveal>
+        <div className="grid items-center gap-8 overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-espresso to-bronze-deep p-6 text-cream md:grid-cols-[1.2fr_1fr] md:p-10">
+          <div>
+            <p className="font-sans text-[11px] uppercase tracking-[0.2em] text-champagne">Room tour</p>
+            <h2 className="mt-2 font-display text-3xl font-light leading-[1.1] md:text-4xl">
+              Bước vào mô hình 3D của căn {unitLabel(unit)}.
+            </h2>
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-cream/70">
+              Xoay, quan sát bố cục và cảm nhận không gian sống hàng hiệu theo đúng căn hộ bạn quan tâm.
+            </p>
+            <button
+              onClick={() => setOpen(true)}
+              className="mt-6 inline-flex items-center gap-2 rounded-full bg-champagne px-7 py-3.5 font-sans text-sm text-espresso transition-transform duration-300 hover:-translate-y-0.5"
+            >
+              Trải nghiệm mô hình 3D
+              <span aria-hidden>→</span>
+            </button>
+          </div>
+          <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-ink/40 ring-1 ring-inset ring-cream/15">
+            <img src={frames[0]} alt="" className="h-full w-full object-cover opacity-60" />
+            <div className="absolute inset-0 flex items-center justify-center">
+              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-cream/25 backdrop-blur-sm">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#faf6ee" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 2 2 7l10 5 10-5-10-5Z" /><path d="M2 17l10 5 10-5" /><path d="M2 12l10 5 10-5" />
+                </svg>
+              </span>
+            </div>
+          </div>
+        </div>
+      </Reveal>
+
+      {open && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setOpen(false)}
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/80 p-0 backdrop-blur-sm sm:p-6"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative flex h-full w-full max-w-4xl flex-col overflow-hidden bg-ink sm:h-auto sm:rounded-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-cream/10 px-5 py-3 text-cream">
+              <div>
+                <p className="font-sans text-[10px] uppercase tracking-[0.18em] text-champagne">Mô hình 3D</p>
+                <p className="font-display text-lg">{unitLabel(unit)}</p>
+              </div>
+              <button
+                onClick={() => setOpen(false)}
+                aria-label="Đóng"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-cream/10 text-cream transition-colors hover:bg-cream/20"
+              >
+                ✕
+              </button>
+            </div>
+            <div
+              onPointerDown={onDown}
+              onPointerMove={onMove}
+              onPointerUp={onUp}
+              onPointerCancel={onUp}
+              className="relative aspect-[16/10] flex-1 cursor-ew-resize touch-none select-none overflow-hidden bg-ink"
+            >
+              {frames.map((src, i) => (
+                <img
+                  key={i}
+                  src={src}
+                  alt={`Mô hình 3D khung ${i + 1}`}
+                  draggable={false}
+                  className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-150 ${i === frame ? "opacity-100" : "opacity-0"}`}
+                />
+              ))}
+              <div className="pointer-events-none absolute inset-0 border-[3px] border-champagne/20" />
+              <div className="pointer-events-none absolute left-4 top-4 h-8 w-8 border-l-2 border-t-2 border-champagne/60" />
+              <div className="pointer-events-none absolute right-4 top-4 h-8 w-8 border-r-2 border-t-2 border-champagne/60" />
+              <div className="pointer-events-none absolute bottom-4 left-4 h-8 w-8 border-b-2 border-l-2 border-champagne/60" />
+              <div className="pointer-events-none absolute bottom-4 right-4 h-8 w-8 border-b-2 border-r-2 border-champagne/60" />
+              <span className="pointer-events-none absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-cream/10 px-3 py-1.5 font-sans text-[11px] text-cream backdrop-blur">
+                {frame + 1}/{frames.length}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* --------------------------------------------- 08 amenities (collapsible) */
+
+function AmenityIcon({ name }: { name: string }) {
+  const common = { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  const paths: Record<string, ReactElement> = {
+    pool: <><path d="M2 16c1.5 0 1.5 1 3 1s1.5-1 3-1 1.5 1 3 1 1.5-1 3-1 1.5 1 3 1 1.5-1 3-1" /><path d="M6 14V5a2 2 0 0 1 4 0M14 14V5a2 2 0 0 1 4 0" /></>,
+    gym: <><path d="M6.5 6.5 17.5 17.5M4 10l-1 1 3 3-1 1M20 14l1-1-3-3 1-1M8 8 6 6M16 16l2 2" /></>,
+    spa: <><path d="M12 22c4-3 7-6 7-11a7 7 0 0 0-14 0c0 5 3 8 7 11Z" /><path d="M12 15a3 3 0 0 0 0-6 3 3 0 0 0 0 6Z" /></>,
+    park: <><path d="M12 22v-6M8 16a4 4 0 0 1-1-8 5 5 0 0 1 10 0 4 4 0 0 1-1 8Z" /></>,
+    kids: <><circle cx="12" cy="6" r="2.5" /><path d="M5 21c0-4 3-7 7-7s7 3 7 7" /></>,
+    lounge: <><path d="M4 18v-6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v6M4 14h16M7 9V7a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2" /></>,
+    shop: <><path d="M4 9h16l-1 11H5L4 9ZM8 9V6a4 4 0 0 1 8 0v3" /></>,
+    security: <><path d="M12 22s8-3 8-10V5l-8-3-8 3v7c0 7 8 10 8 10Z" /><path d="m9 12 2 2 4-4" /></>,
+  };
+  return <svg {...common}>{paths[name] ?? paths.security}</svg>;
+}
+
+const AMENITY_IMAGES = [IMG.pool, IMG.interiorA, IMG.interiorB, IMG.interiorC, IMG.heroInterior, IMG.interiorC, IMG.towerB, IMG.interiorA];
+
+function Amenities({ d }: { d: ReturnType<typeof getProjectDetail> }) {
+  const [open, setOpen] = useState(false);
+  const COLLAPSED = 4;
+  const shown = open ? d.amenities : d.amenities.slice(0, COLLAPSED);
+  return (
+    <section className="bg-sand/40">
+      <div className="mx-auto max-w-[1240px] px-6 py-10 md:px-10 md:py-16">
+        <Reveal>
+          <h2 className="font-display text-4xl font-light leading-[1.05] text-espresso md:text-5xl">
+            Tiện ích và không gian sống
+          </h2>
+        </Reveal>
+        <div className="mt-8 grid gap-5 sm:grid-cols-2">
+          {shown.map((a, i) => (
+            <Reveal key={a.label} delay={(i % 2) * 80}>
+              <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-cream transition-shadow duration-500 hover:shadow-[0_24px_50px_-40px_rgba(43,35,26,0.6)]">
+                <div className="relative aspect-[16/9] overflow-hidden bg-champagne">
+                  <img
+                    src={AMENITY_IMAGES[d.amenities.indexOf(a) % AMENITY_IMAGES.length]}
+                    alt={a.label}
+                    className="h-full w-full object-cover transition-transform duration-[1.2s] ease-out hover:scale-105"
+                  />
+                  <span className="absolute left-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-cream/90 text-bronze-deep">
+                    <AmenityIcon name={a.icon} />
+                  </span>
+                </div>
+                <div className="flex flex-1 flex-col p-5">
+                  <p className="font-display text-xl leading-tight text-espresso">{a.label}</p>
+                  <p className="mt-1 text-sm leading-relaxed text-espresso/60">{a.desc}</p>
+                </div>
+              </div>
+            </Reveal>
+          ))}
+        </div>
+        {d.amenities.length > COLLAPSED && (
+          <div className="mt-8 flex justify-center">
+            <button
+              onClick={() => setOpen((v) => !v)}
+              className="rounded-full border border-line bg-cream px-7 py-3 text-sm text-espresso transition-all duration-300 hover:-translate-y-0.5 hover:border-bronze"
+            >
+              {open ? "Thu gọn tiện ích" : `Xem thêm ${d.amenities.length - COLLAPSED} tiện ích`}
+            </button>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/* --------------------------------------------------------- 09 progress timeline */
 
 const milestoneChip: Record<string, string> = {
   done: "bg-bronze text-cream",
@@ -360,7 +520,6 @@ function ProgressTimeline({ d }: { d: ReturnType<typeof getProjectDetail> }) {
   const scroller = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<(HTMLElement | null)[]>([]);
 
-  // Index of the "latest" milestone: the in-progress one, else the last completed.
   const latest = useMemo(() => {
     const ip = d.timeline.findIndex((m) => m.status === "in-progress");
     if (ip !== -1) return ip;
@@ -369,7 +528,6 @@ function ProgressTimeline({ d }: { d: ReturnType<typeof getProjectDetail> }) {
     return last;
   }, [d.timeline]);
 
-  // Auto-focus the latest milestone horizontally (without scrolling the page vertically).
   useEffect(() => {
     const box = scroller.current;
     const card = cardRefs.current[latest];
@@ -379,36 +537,18 @@ function ProgressTimeline({ d }: { d: ReturnType<typeof getProjectDetail> }) {
   }, [latest, d.slug]);
 
   return (
-    <section className="py-12 md:py-24">
+    <section className="py-10 md:py-16">
       <div className="mx-auto max-w-[1240px] px-6 md:px-10">
         <Reveal>
           <h2 className="font-display text-4xl font-light leading-[1.05] text-espresso md:text-5xl">
-            Tiến độ xây dựng
+            Tiến độ dự án
           </h2>
-          <p className="mt-3 max-w-md text-[15px] leading-relaxed text-espresso/70">
-            Kéo ngang để xem các mốc thi công. Tiến độ mới nhất được tự động lấy nét.
-          </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <button
-              onClick={scrollToForm}
-              className="inline-flex items-center gap-2 rounded-full bg-espresso px-7 py-3.5 font-sans text-sm text-cream transition-all duration-300 hover:-translate-y-0.5 hover:bg-bronze-deep"
-            >
-              Liên hệ với tư vấn
-              <span aria-hidden>→</span>
-            </button>
-            <button
-              onClick={scrollToForm}
-              className="inline-flex items-center gap-2 rounded-full border border-line px-7 py-3.5 font-sans text-sm text-espresso transition-colors duration-300 hover:border-bronze"
-            >
-              Tham khảo chính sách bán hàng
-            </button>
-          </div>
         </Reveal>
       </div>
 
       <div
         ref={scroller}
-        className="mt-10 flex snap-x snap-mandatory gap-5 overflow-x-auto px-6 pb-4 md:px-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="mt-8 flex snap-x snap-mandatory gap-5 overflow-x-auto px-6 pb-4 md:px-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {d.timeline.map((m, i) => {
           const active = i === latest;
@@ -431,9 +571,7 @@ function ProgressTimeline({ d }: { d: ReturnType<typeof getProjectDetail> }) {
                   className="h-full w-full object-cover transition-transform duration-[1.1s] ease-out group-hover:scale-110"
                 />
                 <div className="absolute left-3 top-3 flex items-center gap-2">
-                  <span
-                    className={`rounded-full px-2.5 py-1 font-sans text-[10px] uppercase tracking-[0.14em] ${milestoneChip[m.status]}`}
-                  >
+                  <span className={`rounded-full px-2.5 py-1 font-sans text-[10px] uppercase tracking-[0.14em] ${milestoneChip[m.status]}`}>
                     {MILESTONE_LABEL[m.status]}
                   </span>
                   {active && (
@@ -456,7 +594,7 @@ function ProgressTimeline({ d }: { d: ReturnType<typeof getProjectDetail> }) {
   );
 }
 
-/* --------------------------------------------------------- 05 inventory table */
+/* --------------------------------------------------------- 10 inventory table */
 
 const AREA_BUCKETS = [
   { k: "all", label: "Mọi diện tích", test: () => true },
@@ -506,7 +644,6 @@ function InventoryTable({
     );
   }, [d.units, tower, beds, status, area, price]);
 
-  // Simulate async load whenever filters change.
   useEffect(() => {
     let cancelled = false;
     setPhase("loading");
@@ -538,17 +675,13 @@ function InventoryTable({
 
   return (
     <section id="inventory" className="bg-sand/40">
-      <div className="mx-auto max-w-[1240px] px-6 py-12 md:px-10 md:py-24">
+      <div className="mx-auto max-w-[1240px] px-6 py-10 md:px-10 md:py-16">
         <Reveal>
           <h2 className="font-display text-4xl font-light leading-[1.05] text-espresso md:text-5xl">
             Bảng hàng &amp; giỏ căn
           </h2>
-          <p className="mt-3 max-w-md text-[15px] leading-relaxed text-espresso/70">
-            Lọc theo nhu cầu để tìm nhanh căn hộ phù hợp. Nhấn vào một căn để xem chi tiết.
-          </p>
         </Reveal>
 
-        {/* filter bar */}
         <Reveal delay={100}>
           <div className="mt-8 rounded-2xl border border-line bg-cream p-4 md:p-5">
             <div className="flex flex-wrap items-center gap-2">
@@ -594,7 +727,6 @@ function InventoryTable({
           </div>
         </Reveal>
 
-        {/* results */}
         <div className="mt-6">
           {phase === "loading" && (
             <div className="space-y-3">
@@ -632,7 +764,6 @@ function InventoryTable({
 
           {phase === "ready" && (
             <>
-              {/* desktop table */}
               <div className="hidden overflow-hidden rounded-2xl border border-line bg-cream md:block">
                 <table className="w-full text-left text-sm">
                   <thead className="bg-sand/60 font-sans text-[11px] uppercase tracking-[0.12em] text-espresso/55">
@@ -656,7 +787,7 @@ function InventoryTable({
                         <td className="px-4 py-3 text-espresso/75">{u.area} m²</td>
                         <td className="px-4 py-3 text-espresso/75">{u.direction}</td>
                         <td className="px-4 py-3 text-espresso/75">{u.view}</td>
-                        <td className="px-4 py-3 font-display text-base text-bronze-deep">{vnd(u.price)}</td>
+                        <td className="px-4 py-3 font-display text-base text-bronze-deep">Từ {perSqm(u)} triệu/m²</td>
                         <td className="px-4 py-3">
                           <span className={`rounded-full px-2.5 py-1 text-[11px] ${statusChip[u.status]}`}>
                             {STATUS_LABEL[u.status]}
@@ -669,7 +800,6 @@ function InventoryTable({
                 </table>
               </div>
 
-              {/* mobile cards */}
               <div className="grid gap-3 md:hidden">
                 {(expanded ? filtered : filtered.slice(0, COLLAPSED)).map((u) => (
                   <button
@@ -687,7 +817,7 @@ function InventoryTable({
                       {u.tower} · {u.type} · {u.bedrooms} PN · {u.area} m²
                     </p>
                     <p className="mt-1 text-xs text-espresso/60">{u.direction} · {u.view}</p>
-                    <p className="mt-2 font-display text-xl text-bronze-deep">{vnd(u.price)}</p>
+                    <p className="mt-2 font-display text-xl text-bronze-deep">Từ {perSqm(u)} triệu/m²</p>
                   </button>
                 ))}
               </div>
@@ -698,9 +828,7 @@ function InventoryTable({
                     onClick={() => setExpanded((v) => !v)}
                     className="rounded-full border border-line bg-cream px-7 py-3 text-sm text-espresso transition-all duration-300 hover:-translate-y-0.5 hover:border-bronze"
                   >
-                    {expanded
-                      ? "Thu gọn bảng hàng"
-                      : `Xem thêm ${filtered.length - COLLAPSED} căn`}
+                    {expanded ? "Thu gọn bảng hàng" : `Xem thêm ${filtered.length - COLLAPSED} căn`}
                   </button>
                 </div>
               )}
@@ -754,7 +882,9 @@ function UnitModal({ unit, onClose }: { unit: Unit | null; onClose: () => void }
         <div className="p-6">
           <p className="font-sans text-[11px] uppercase tracking-[0.16em] text-bronze">{unit.tower}</p>
           <h3 className="mt-1 font-display text-3xl text-espresso">{unit.code}</h3>
-          <p className="mt-1 font-display text-2xl text-bronze-deep">{vnd(unit.price)}</p>
+          <p className="mt-1 font-display text-2xl text-bronze-deep">
+            Từ {perSqm(unit)} triệu/m² <span className="text-base text-espresso/50">· {vnd(unit.price)}</span>
+          </p>
           <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4">
             {[
               { l: "Loại căn", v: unit.type },
@@ -793,20 +923,20 @@ function UnitModal({ unit, onClose }: { unit: Unit | null; onClose: () => void }
   );
 }
 
-/* --------------------------------------------------------- 06 agent directory */
+/* --------------------------------------------------------- 11 agent directory */
 
 function AgentDirectory() {
   return (
-    <section className="mx-auto max-w-[1240px] px-6 py-12 md:px-10 md:py-24">
+    <section className="mx-auto max-w-[1240px] px-6 py-10 md:px-10 md:py-16">
       <Reveal>
         <h2 className="font-display text-4xl font-light leading-[1.05] text-espresso md:text-5xl">
-          Chuyên viên phụ trách dự án
+          Chuyên viên tư vấn
         </h2>
         <p className="mt-3 max-w-md text-[15px] leading-relaxed text-espresso/70">
           Đội ngũ được xác thực, đồng hành cùng bạn từ tư vấn đến khi nhận nhà.
         </p>
       </Reveal>
-      <div className="mt-10 grid gap-6 md:grid-cols-3">
+      <div className="mt-8 grid gap-6 md:grid-cols-3">
         {AGENTS.map((a, i) => (
           <Reveal key={a.name} delay={i * 120}>
             <div className="flex h-full flex-col rounded-2xl border border-line bg-cream p-5 shadow-[0_24px_50px_-44px_rgba(43,35,26,0.6)]">
@@ -817,12 +947,7 @@ function AgentDirectory() {
                 <div>
                   <div className="flex items-center gap-1.5">
                     <p className="font-display text-xl text-espresso">{a.name}</p>
-                    <span
-                      title="Đã xác thực"
-                      className="flex h-4 w-4 items-center justify-center rounded-full bg-bronze text-[9px] text-cream"
-                    >
-                      ✓
-                    </span>
+                    <span title="Đã xác thực" className="flex h-4 w-4 items-center justify-center rounded-full bg-bronze text-[9px] text-cream">✓</span>
                   </div>
                   <p className="font-sans text-[10px] uppercase tracking-[0.14em] text-bronze">{a.title}</p>
                   <p className="mt-1 text-xs text-espresso/60">★ {a.rating} · {a.deals}</p>
@@ -852,7 +977,7 @@ function AgentDirectory() {
   );
 }
 
-/* --------------------------------------------------------- 07 consult form */
+/* --------------------------------------------------------- 12 consult form */
 
 function ConsultForm({ d }: { d: ReturnType<typeof getProjectDetail> }) {
   const [form, setForm] = useState({ name: "", phone: "", unit: "", time: "" });
@@ -874,7 +999,6 @@ function ConsultForm({ d }: { d: ReturnType<typeof getProjectDetail> }) {
     if (Object.keys(e).length) return;
     setPhase("submitting");
     setTimeout(() => {
-      // simulate: fail if phone ends with 0000, else success
       setPhase(form.phone.endsWith("0000") ? "error" : "success");
     }, 1100);
   };
@@ -890,7 +1014,7 @@ function ConsultForm({ d }: { d: ReturnType<typeof getProjectDetail> }) {
     }`;
 
   return (
-    <section id="consult" className="mx-auto max-w-[1240px] px-6 py-12 md:px-10 md:py-24">
+    <section id="consult" className="mx-auto max-w-[1240px] px-6 py-10 md:px-10 md:py-16">
       <div className="overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-champagne-light via-cream to-champagne/70 p-6 md:p-14">
         <div className="grid gap-10 lg:grid-cols-[1fr_1fr]">
           <Reveal>
@@ -1009,39 +1133,6 @@ function ConsultForm({ d }: { d: ReturnType<typeof getProjectDetail> }) {
   );
 }
 
-/* --------------------------------------------------------- sticky mobile CTA */
-
-function DetailStickyCTA() {
-  const [show, setShow] = useState(false);
-  useEffect(() => {
-    const onScroll = () => setShow(window.scrollY > 500);
-    window.addEventListener("scroll", onScroll);
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-  return (
-    <div
-      className={`fixed inset-x-0 bottom-0 z-40 px-4 transition-all duration-500 lg:hidden ${
-        show ? "translate-y-0 opacity-100" : "translate-y-full opacity-0"
-      }`}
-    >
-      <div className="mx-auto mb-4 flex max-w-md items-center gap-2 rounded-full border border-line bg-cream/90 p-2 shadow-[0_20px_50px_-20px_rgba(43,35,26,0.6)] backdrop-blur-xl">
-        <a
-          href="tel:0901234567"
-          className="flex flex-1 items-center justify-center gap-2 rounded-full border border-line bg-cream py-3 text-sm text-espresso transition-colors hover:border-bronze"
-        >
-          <span className="h-2 w-2 rounded-full bg-emerald-500" /> Gọi ngay
-        </a>
-        <button
-          onClick={scrollToForm}
-          className="flex flex-[1.3] items-center justify-center rounded-full bg-espresso py-3 text-sm text-cream transition-colors hover:bg-bronze-deep"
-        >
-          Nhận bảng giá
-        </button>
-      </div>
-    </div>
-  );
-}
-
 /* ------------------------------------------------------------------- page */
 
 export default function ProjectDetailPage({
@@ -1053,37 +1144,51 @@ export default function ProjectDetailPage({
 }) {
   const d = useMemo(() => getProjectDetail(slug), [slug]);
   const [unit, setUnit] = useState<Unit | null>(null);
+  const [selectedRep, setSelectedRep] = useState(0);
+
+  // Căn đại diện: mỗi loại phòng ngủ một căn, dùng cho 360° và mô hình 3D.
+  const repUnits = useMemo(() => {
+    const seen = new Set<number>();
+    const out: Unit[] = [];
+    for (const u of [...d.units].sort((a, b) => a.bedrooms - b.bedrooms)) {
+      if (!seen.has(u.bedrooms)) {
+        seen.add(u.bedrooms);
+        out.push(u);
+      }
+    }
+    return out;
+  }, [d.units]);
+
+  useEffect(() => setSelectedRep(0), [slug]);
+
+  const selectedUnit = repUnits[selectedRep] ?? repUnits[0];
 
   return (
     <div className="min-h-screen bg-cream font-sans text-espresso">
       <DetailHeader onBack={onBack} />
       <main>
-        <DetailHero d={d} />
-        <OverviewAmenities d={d} />
-        <Tour360 frames={d.tourFrames} />
-        <CtaBand
-          eyebrow="Trải nghiệm thực tế"
-          title="Ấn tượng với không gian? Đặt lịch tham quan căn hộ mẫu."
-          sub="Cảm nhận chất sống hàng hiệu tận tay và nhận tư vấn 1:1 cùng chuyên viên dự án."
-          primary="Đặt lịch tham quan"
-          onPrimary={scrollToForm}
-          secondary="Xem bảng hàng ↓"
-          onSecondary={scrollToInventory}
-        />
+        <Gallery images={[d.heroImage, ...d.gallery]} name={d.name} />
+        <MainInfo d={d} />
+        <Tour360 d={d} units={repUnits} selected={selectedRep} onSelect={setSelectedRep} />
+        <Overview d={d} />
+        <div id="community">
+          <SocialProof compact formId="consult" />
+        </div>
+        <RoomTour3D unit={selectedUnit} />
+        <Amenities d={d} />
         <ProgressTimeline d={d} />
         <InventoryTable d={d} onSelect={setUnit} />
-        <CtaBand
-          eyebrow="Giữ chỗ ưu tiên"
-          title={`Chốt căn đẹp tại ${d.name} với chính sách tốt nhất.`}
-          sub="Giỏ hàng đẹp đang được giao dịch nhanh. Để lại thông tin để nhận bảng giá và giữ chỗ ưu tiên hôm nay."
-          primary="Nhận bảng giá & giữ chỗ"
-          onPrimary={scrollToForm}
+        <ListingSection
+          listings={listingsByProject(d.slug)}
+          title={`Tin đăng tại ${d.name}`}
+          subtitle="Các căn đang bán và cho thuê tại dự án, xác thực bởi HouseNow."
         />
         <AgentDirectory />
         <ConsultForm d={d} />
       </main>
+      <Footer />
       <UnitModal unit={unit} onClose={() => setUnit(null)} />
-      <DetailStickyCTA />
+      <StickyContactCTA formId="consult" />
     </div>
   );
 }
