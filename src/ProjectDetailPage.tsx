@@ -1,9 +1,15 @@
-import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { Reveal } from "./components/Reveal";
 import { SocialProof } from "./components/SocialProof";
 import { ListingSection } from "./components/ListingSection";
 import { Footer } from "./components/Footer";
 import { StickyContactCTA } from "./components/StickyContactCTA";
+import {
+  getVerifiedPhone,
+  OtpVerificationModal,
+  useVerifiedPhonePrefill,
+  VerifiedCallButton,
+} from "./components/OtpVerificationModal";
 import { AGENTS, IMG } from "./lib/site";
 import { listingsByProject } from "./lib/listings";
 import {
@@ -910,12 +916,12 @@ function UnitModal({ unit, onClose }: { unit: Unit | null; onClose: () => void }
             >
               Nhận bảng giá
             </button>
-            <a
-              href="tel:0901234567"
+            <VerifiedCallButton
+              phone="0901234567"
               className="flex-1 rounded-full border border-line py-3 text-center text-sm text-espresso transition-colors hover:border-bronze"
             >
               Liên hệ chuyên viên
-            </a>
+            </VerifiedCallButton>
           </div>
         </div>
       </div>
@@ -954,12 +960,12 @@ function AgentDirectory() {
                 </div>
               </div>
               <div className="mt-5 flex gap-2">
-                <a
-                  href={`tel:${a.phone}`}
+                <VerifiedCallButton
+                  phone={a.phone}
                   className="flex-1 rounded-full bg-espresso py-2.5 text-center text-sm text-cream transition-colors hover:bg-bronze-deep"
                 >
                   Gọi ngay
-                </a>
+                </VerifiedCallButton>
                 <a
                   href={`https://zalo.me/${a.zalo}`}
                   target="_blank"
@@ -983,6 +989,12 @@ function ConsultForm({ d }: { d: ReturnType<typeof getProjectDetail> }) {
   const [form, setForm] = useState({ name: "", phone: "", unit: "", time: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [phase, setPhase] = useState<"idle" | "submitting" | "success" | "error">("idle");
+  const [otpOpen, setOtpOpen] = useState(false);
+  const prefillPhone = useCallback(
+    (phone: string) => setForm((current) => ({ ...current, phone })),
+    [],
+  );
+  useVerifiedPhonePrefill(prefillPhone);
 
   const validate = () => {
     const e: Record<string, string> = {};
@@ -997,6 +1009,15 @@ function ConsultForm({ d }: { d: ReturnType<typeof getProjectDetail> }) {
     const e = validate();
     setErrors(e);
     if (Object.keys(e).length) return;
+    if (getVerifiedPhone() === form.phone.trim()) {
+      completeSubmit();
+      return;
+    }
+    setOtpOpen(true);
+  };
+
+  const completeSubmit = () => {
+    setOtpOpen(false);
     setPhase("submitting");
     setTimeout(() => {
       setPhase(form.phone.endsWith("0000") ? "error" : "success");
@@ -1129,6 +1150,13 @@ function ConsultForm({ d }: { d: ReturnType<typeof getProjectDetail> }) {
           </Reveal>
         </div>
       </div>
+      <OtpVerificationModal
+        open={otpOpen}
+        initialPhone={form.phone}
+        actionLabel="gửi yêu cầu tư vấn"
+        onClose={() => setOtpOpen(false)}
+        onVerified={completeSubmit}
+      />
     </section>
   );
 }

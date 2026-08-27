@@ -1,5 +1,10 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Reveal } from "./Reveal";
+import {
+  getVerifiedPhone,
+  OtpVerificationModal,
+  useVerifiedPhonePrefill,
+} from "./OtpVerificationModal";
 
 /** Form thu lead dùng chung — mục tiêu chuyển đổi traffic thành người dùng HouseNow. */
 export function LeadForm({
@@ -14,6 +19,12 @@ export function LeadForm({
   const [form, setForm] = useState({ name: "", phone: "", time: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [phase, setPhase] = useState<"idle" | "submitting" | "success" | "error">("idle");
+  const [otpOpen, setOtpOpen] = useState(false);
+  const prefillPhone = useCallback(
+    (phone: string) => setForm((current) => ({ ...current, phone })),
+    [],
+  );
+  useVerifiedPhonePrefill(prefillPhone);
 
   const validate = () => {
     const e: Record<string, string> = {};
@@ -28,6 +39,15 @@ export function LeadForm({
     const e = validate();
     setErrors(e);
     if (Object.keys(e).length) return;
+    if (getVerifiedPhone() === form.phone.trim()) {
+      completeSubmit();
+      return;
+    }
+    setOtpOpen(true);
+  };
+
+  const completeSubmit = () => {
+    setOtpOpen(false);
     setPhase("submitting");
     setTimeout(() => setPhase(form.phone.endsWith("0000") ? "error" : "success"), 1100);
   };
@@ -142,6 +162,13 @@ export function LeadForm({
           </Reveal>
         </div>
       </div>
+      <OtpVerificationModal
+        open={otpOpen}
+        initialPhone={form.phone}
+        actionLabel="gửi yêu cầu tư vấn"
+        onClose={() => setOtpOpen(false)}
+        onVerified={completeSubmit}
+      />
     </section>
   );
 }

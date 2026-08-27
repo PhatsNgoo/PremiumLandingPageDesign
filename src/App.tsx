@@ -1,9 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Reveal } from "./components/Reveal";
 import { SocialProof } from "./components/SocialProof";
 import { ListingSection } from "./components/ListingSection";
 import { Footer } from "./components/Footer";
 import { StickyContactCTA } from "./components/StickyContactCTA";
+import {
+  getVerifiedPhone,
+  OtpVerificationModal,
+  useVerifiedPhonePrefill,
+} from "./components/OtpVerificationModal";
 import { CATALOGUE, PRICE_GROWTH, RECOMMENDED, type Project } from "./lib/site";
 import { LISTINGS } from "./lib/listings";
 import { NavContext, useNav, type Route } from "./lib/nav";
@@ -56,14 +61,6 @@ function Header() {
             </a>
           ))}
         </nav>
-        <a
-          href="#convert"
-          className={`rounded-full bg-espresso text-cream transition-all duration-500 hover:-translate-y-0.5 ${
-            solid ? "px-5 py-2.5 text-sm" : "px-6 py-3 text-base md:px-7"
-          }`}
-        >
-          Nhận tư vấn
-        </a>
       </div>
     </header>
   );
@@ -270,6 +267,30 @@ function Conversion() {
     { k: "Tư vấn", body: "Trò chuyện 1:1 cùng chuyên viên" },
   ];
   const [choice, setChoice] = useState(0);
+  const [lead, setLead] = useState({ name: "", phone: "", email: "" });
+  const [phoneError, setPhoneError] = useState("");
+  const [otpOpen, setOtpOpen] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const prefillPhone = useCallback(
+    (phone: string) => setLead((current) => ({ ...current, phone })),
+    [],
+  );
+  useVerifiedPhonePrefill(prefillPhone);
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!/^(0|\+84)\d{9}$/.test(lead.phone.trim())) {
+      setPhoneError("Vui lòng nhập số điện thoại hợp lệ (10 số).");
+      return;
+    }
+    setPhoneError("");
+    if (getVerifiedPhone() === lead.phone.trim()) {
+      setSubmitted(true);
+    } else {
+      setOtpOpen(true);
+    }
+  };
+
   return (
     <section id="convert" className="mx-auto max-w-[1240px] px-6 py-10 md:px-10 md:py-16">
       <div className="overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-champagne-light via-cream to-champagne/70 p-8 md:p-14">
@@ -284,21 +305,47 @@ function Conversion() {
             </p>
           </Reveal>
           <Reveal delay={160}>
+            {submitted ? (
+              <div className="flex h-full flex-col items-center justify-center rounded-2xl border border-line bg-cream/80 p-8 text-center backdrop-blur">
+                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-bronze text-2xl text-cream">✓</span>
+                <p className="mt-4 font-display text-2xl text-espresso">Đã xác minh và gửi yêu cầu!</p>
+                <p className="mt-2 text-sm text-espresso/65">Chuyên viên Masterise sẽ liên hệ với bạn sớm nhất.</p>
+              </div>
+            ) : (
             <form
-              onSubmit={(e) => e.preventDefault()}
+              onSubmit={submit}
               className="rounded-2xl border border-line bg-cream/80 p-6 shadow-[0_30px_60px_-40px_rgba(43,35,26,0.5)] backdrop-blur"
             >
               <p className="font-sans text-[11px] uppercase tracking-[0.16em] text-bronze">
                 Tôi cần · {options[choice].k}
               </p>
               <div className="mt-5 space-y-3">
-                {["Họ và tên", "Số điện thoại", "Email"].map((ph) => (
+                <input
+                  value={lead.name}
+                  onChange={(event) => setLead((current) => ({ ...current, name: event.target.value }))}
+                  placeholder="Họ và tên"
+                  className="w-full rounded-xl border border-line bg-cream px-4 py-3 text-sm text-espresso outline-none transition-colors placeholder:text-espresso/40 focus:border-bronze"
+                />
+                <div>
                   <input
-                    key={ph}
-                    placeholder={ph}
-                    className="w-full rounded-xl border border-line bg-cream px-4 py-3 text-sm text-espresso outline-none transition-colors placeholder:text-espresso/40 focus:border-bronze"
+                    value={lead.phone}
+                    onChange={(event) => {
+                      setLead((current) => ({ ...current, phone: event.target.value }));
+                      setPhoneError("");
+                    }}
+                    placeholder="Số điện thoại"
+                    inputMode="tel"
+                    className={`w-full rounded-xl border bg-cream px-4 py-3 text-sm text-espresso outline-none transition-colors placeholder:text-espresso/40 focus:border-bronze ${phoneError ? "border-red-400" : "border-line"}`}
                   />
-                ))}
+                  {phoneError && <p className="mt-1 text-xs text-red-600">{phoneError}</p>}
+                </div>
+                <input
+                  value={lead.email}
+                  onChange={(event) => setLead((current) => ({ ...current, email: event.target.value }))}
+                  placeholder="Email"
+                  inputMode="email"
+                  className="w-full rounded-xl border border-line bg-cream px-4 py-3 text-sm text-espresso outline-none transition-colors placeholder:text-espresso/40 focus:border-bronze"
+                />
                 <select
                   value={choice}
                   onChange={(e) => setChoice(Number(e.target.value))}
@@ -310,7 +357,7 @@ function Conversion() {
                     </option>
                   ))}
                 </select>
-                <button className="mt-1 w-full rounded-xl bg-espresso py-3.5 text-sm text-cream transition-all duration-300 hover:bg-bronze-deep">
+                <button type="submit" className="mt-1 w-full rounded-xl bg-espresso py-3.5 text-sm text-cream transition-all duration-300 hover:bg-bronze-deep">
                   Gửi yêu cầu - {options[choice].k}
                 </button>
               </div>
@@ -318,9 +365,20 @@ function Conversion() {
                 Chuyên viên Masterise phản hồi trong vòng 15 phút.
               </p>
             </form>
+            )}
           </Reveal>
         </div>
       </div>
+      <OtpVerificationModal
+        open={otpOpen}
+        initialPhone={lead.phone}
+        actionLabel="gửi yêu cầu tư vấn"
+        onClose={() => setOtpOpen(false)}
+        onVerified={() => {
+          setOtpOpen(false);
+          setSubmitted(true);
+        }}
+      />
     </section>
   );
 }

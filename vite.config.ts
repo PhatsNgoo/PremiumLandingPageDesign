@@ -15,6 +15,12 @@ export default defineConfig(({ mode }) => {
     build: {
       sourcemap: emitSourcemaps ? 'inline' : false,
       minify: !emitSourcemaps,
+      rollupOptions: {
+        input: {
+          main: path.resolve(__dirname, 'index.html'),
+          application: path.resolve(__dirname, 'application/index.html'),
+        },
+      },
     },
     plugins: [
       react(),
