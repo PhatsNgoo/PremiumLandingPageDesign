@@ -19,6 +19,9 @@ export default defineConfig(({ mode }) => {
         input: {
           main: path.resolve(__dirname, 'index.html'),
           application: path.resolve(__dirname, 'application/index.html'),
+          v1: path.resolve(__dirname, 'v1/index.html'),
+          v2: path.resolve(__dirname, 'v2/index.html'),
+          v3: path.resolve(__dirname, 'v3/index.html'),
         },
       },
     },

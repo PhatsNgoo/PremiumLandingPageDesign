@@ -97,6 +97,111 @@ body:hover *::-webkit-scrollbar-thumb {
   animation: marquee 34s linear infinite;
 }
 
+/* /v1 vertical masonry discovery hero */
+@keyframes v1-flow-up {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-33.333%);
+  }
+}
+
+@keyframes v1-flow-down {
+  from {
+    transform: translateY(-33.333%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.v1-flow-up,
+.v1-flow-down {
+  will-change: transform;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.v1-flow-up {
+  animation-name: v1-flow-up;
+}
+
+.v1-flow-down {
+  animation-name: v1-flow-down;
+}
+
+body:has([data-v1-hero]) header:not([class*='bg-cream']) a {
+  color: var(--color-cream);
+}
+
+body:has([data-v1-hero]) header:not([class*='bg-cream']) .text-bronze {
+  color: var(--color-champagne);
+}
+
+[data-v1-hero] + #collection {
+  padding-top: 3rem;
+}
+
+/* /v2 horizontal masonry feed hero */
+@keyframes v2-flow-left {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-33.333%);
+  }
+}
+
+@keyframes v2-flow-right {
+  from {
+    transform: translateX(-33.333%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.v2-flow-left,
+.v2-flow-right {
+  width: max-content;
+  will-change: transform;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.v2-flow-left {
+  animation-name: v2-flow-left;
+}
+
+.v2-flow-right {
+  animation-name: v2-flow-right;
+}
+
+body:has([data-v2-hero]) header:not([class*='bg-cream']) a {
+  color: var(--color-cream);
+}
+
+body:has([data-v2-hero]) header:not([class*='bg-cream']) .text-bronze {
+  color: var(--color-champagne);
+}
+
+[data-v2-hero] + #collection {
+  padding-top: 3rem;
+}
+
+body:has([data-v3-hero]) header:not([class*='bg-cream']) a {
+  color: var(--color-cream);
+}
+
+body:has([data-v3-hero]) header:not([class*='bg-cream']) .text-bronze {
+  color: var(--color-champagne);
+}
+
+[data-v3-hero] + #collection {
+  padding-top: 3rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   .marquee-track {
