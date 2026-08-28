@@ -123,7 +123,7 @@ function V1MasonryHero() {
             key={columnIndex}
             className={`flex min-w-0 flex-col gap-2.5 sm:gap-4 ${
               columnIndex === 1 ? "v1-flow-down" : "v1-flow-up"
-            } ${columnIndex === 2 ? "lg:hidden" : ""}`}
+            }`}
             style={{ animationDuration: `${30 + columnIndex * 5}s` }}
           >
             {[...items, ...items, ...items].map((item, itemIndex) => (
