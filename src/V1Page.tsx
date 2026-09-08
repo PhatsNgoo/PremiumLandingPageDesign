@@ -149,10 +149,16 @@ function V1MasonryHero() {
       <div className="absolute inset-x-0 bottom-0 z-10 mx-auto max-w-[1240px] px-5 pb-7 sm:px-8 sm:pb-10 md:px-10 md:pb-12">
         <div className="flex items-end justify-between gap-5">
           <div className="max-w-2xl rounded-[28px] border border-cream/15 bg-ink/65 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.38)] backdrop-blur-md sm:p-7">
-            <h1 className="font-display text-[42px] font-light leading-[0.98] tracking-[-0.03em] text-cream sm:text-6xl md:text-7xl">
-              NÂNG TẦM TRẢI NGHIỆM
-              <br />
-              SỐNG BỀN VỮNG
+            <h1
+              aria-label="Nâng tầm trải nghiệm sống bền vững"
+              className="font-display text-[clamp(1.5rem,7.5vw,4rem)] font-normal leading-[0.98] tracking-[-0.03em] text-cream"
+            >
+              <span aria-hidden className="block whitespace-nowrap">
+                Nâng tầm trải nghiệm
+              </span>
+              <span aria-hidden className="block whitespace-nowrap">
+                sống bền vững
+              </span>
             </h1>
             <p className="mt-4 max-w-md text-[14px] leading-6 text-cream/85 sm:text-base">
               Lướt qua dự án, không gian, video và những câu chuyện thật trong
