@@ -112,7 +112,7 @@ const v3LocalImages = [
   ],
 ]
 
-function RailTile({ item, eager = false }: { item: RailItem eager?: boolean }) {
+function RailTile({ item, eager = false }: { item: RailItem; eager?: boolean }) {
   return (
     <article
       className={`group relative h-full shrink-0 overflow-hidden rounded-2xl bg-espresso ${item.width}`}
